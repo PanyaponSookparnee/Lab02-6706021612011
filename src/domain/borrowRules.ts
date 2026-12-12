@@ -21,7 +21,7 @@ function countHeld(items: readonly Equipment[], userId: string): number {
 
 /** คืนเฉพาะอุปกรณ์ที่ status เป็น "available" */
 export function listAvailable(items: readonly Equipment[]): Equipment[] {
-  return todo("CP2 listAvailable", items);
+  return items.filter((item) => item.status === "available");
 }
 
 /**
@@ -32,7 +32,14 @@ export function listAvailable(items: readonly Equipment[]): Equipment[] {
  * ไม่ผ่านข้อไหนให้ return false (ไม่ต้อง throw)
  */
 export function canBorrow(items: readonly Equipment[], id: number, userId: string): boolean {
-  return todo("CP2 canBorrow", items, id, userId, countHeld);
+  const item = items.find((entry) => entry.id === id);
+  if(item == undefined){
+    return false;
+  }
+  if(item.status !== "available"){
+    return false;
+  }
+  return countHeld(items,userId) < MAX_BORROW;
 }
 
 // ---------- CP3 ----------
@@ -42,7 +49,15 @@ export function canBorrow(items: readonly Equipment[], id: number, userId: strin
  * ถ้า canBorrow เป็น false ให้ throw
  */
 export function borrowItem(items: readonly Equipment[], id: number, userId: string): Equipment[] {
-  return todo("CP3 borrowItem", items, id, userId);
+  if(!canBorrow(items,id,userId)){ //เช็คว่ามี ของ ไอดี และเจ้าของหรือไม่
+    throw new Error("ไม่สามารถยืมอุปกรณ์รายการนี้ได้")//ถ้ามีให้บอกว่า "ไม่สามารถยืมอุปกรณ์รายการนี้ได้"
+  }
+  return items.map((item) : Equipment => { //ใช้ .map เพื่อเข้าถึงรายการอุปกรณ์ โดยแทนเป็น item
+    if(item.id === id) { //ชี้ว่า item นี้ตรงกับ id บน parameter หรือไม่
+      return {...item,status: "borrowed",borrowedBy : userId} //ถ้าตรงให้อุปกรณ์ เปลี่ยนสถานะเป็น borrowed และยืมโดยใคร
+    }
+    return item;//คืน object เดิมกลับไป
+  })
 }
 
 /**
@@ -50,7 +65,19 @@ export function borrowItem(items: readonly Equipment[], id: number, userId: stri
  * ถ้าไม่มี id นี้ หรือชิ้นนั้นไม่ได้ถูกยืมอยู่ ให้ throw
  */
 export function returnItem(items: readonly Equipment[], id: number): Equipment[] {
-  return todo("CP3 returnItem", items, id);
+  const target = items.find((item) => item.id === id); //หาอุปกรณ์ที่ id ตรงกันแล้วเก็บไว้ใน target
+  if(target === undefined){ //ถ้าหา id ไม่เจอ throw Error ว่า "ไม่พบอุปกรณ์ที่ต้องการยืม"
+    throw new Error("ไม่พบอุปกรณ์ที่ต้องการยืม");
+  }
+  if(target.status !== "borrowed"){ //ถ้าถูกยืมแล้ว throw Error ว่า อุปกรณ์ชิ้นนี้ไม่ได้ถูกยืมอยู่
+    throw new Error("อุปกรณ์ชิ้นนี้ไม่ได้ถูกยืมอยู่");
+  }
+  return items.map((item) : Equipment => {//เมื่อหา id เจอ ใช้ .map เข้าถึงอุปกรณ์ทั้งหมดแล้วแทนตัวเองเป็น item
+    if(item.id === id){
+      return {id : item.id,name:item.name,status:"available"}; //สร้าง object ใหม่ที่มี id name และ status ที่เป็น avaliable
+    }
+    return item //คืน object เดิม
+  })
 }
 
 // ---------- CP4 ----------
@@ -62,16 +89,20 @@ export function returnItem(items: readonly Equipment[], id: number): Equipment[]
  *   ระวัง: items.length + 1 ได้ id ซ้ำ หลังลบรายการกลางออก
  */
 export function addItem(items: readonly Equipment[], name: string): Equipment[] {
-  return todo("CP4 addItem", items, name);
+  const equipName = name.trim(); //ตัดช่องว่างด้านหน้าด้านหลังออก
+  if(equipName === "") { //ตรวจว่ายังเหลือช่องว่างมั้ย
+    throw new Error("กรุณากรอกชื่ออุปกรณ์")
+  }
+  const nextId = items.length === 0 ? 1 : Math.max(...items.map((item) => item.id)) + 1 ; //เมื่อไม่มี items เลยให้ id เป็น 1 แต่ถ้ามีอยู่แล้วให้เอาเลข id ตัวสุดท้ายมา +1
+  const newItem : Equipment = { //ตั้งค่า newitem จาก id ใหม่ ชื่อใหม่ โดยเปลี่ยนจาก 
+    id : nextId, //id -> nextId 
+    name : equipName, //, name -> equipName 
+    status : "available", //และสถานะ available
+  };
+  return [...items,newItem]; // สร้าง array ชุดใหม่ กระจาดชุดเดิมใน items  แล้วนำไปต่อท้ายด้วย newItems
 }
 
 /** คืน array ใหม่ที่ไม่มีอุปกรณ์ id นี้ */
 export function removeItem(items: readonly Equipment[], id: number): Equipment[] {
-  return todo("CP4 removeItem", items, id);
-}
-
-// ตัวช่วยของ Starter Kit: ฟังก์ชันที่ยังไม่ได้เขียนจะ throw ข้อความนี้ให้เห็นในผลเทส
-// เขียนครบทุกฟังก์ชันแล้ว typecheck จะเตือนว่า 'todo' ไม่ได้ใช้ ให้ลบฟังก์ชันนี้ทิ้ง
-function todo(task: string, ..._unused: unknown[]): never {
-  throw new Error(`ยังไม่ได้เขียน ${task}`);
+  return items.filter((item) => item.id !== id);
 }
